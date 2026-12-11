@@ -41,9 +41,9 @@ AI, SMTP, Google Meet, Zoom, and WhatsApp settings can be added after the
 initial deployment.
 
 Customer uploads require durable object storage. Vercel's serverless filesystem
-is ephemeral, so upload persistence must be moved to Vercel Blob or another
-object-storage provider before relying on document and voice-message uploads
-in production.
+uses private Vercel Blob storage. Create a Blob store in Vercel and add
+`BLOB_READ_WRITE_TOKEN` to the project environment variables before accepting
+document or voice-message uploads.
 
 ## Alternative Deployment (Render)
 
