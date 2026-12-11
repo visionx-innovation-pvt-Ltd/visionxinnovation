@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ensureSeeded } from "@/lib/seed";
 import { isSmtpConfigured } from "@/lib/email";
+import { isBlobConfigured } from "@/lib/storage";
 
 export async function GET() {
   try {
@@ -17,6 +18,7 @@ export async function GET() {
       ok: true,
       integrations: {
         database: true,
+        blobConfigured: isBlobConfigured(),
         aiConfigured: Boolean(process.env.OPENAI_API_KEY),
         smtpConfigured: isSmtpConfigured(),
         googleMeetConfigured: Boolean(
