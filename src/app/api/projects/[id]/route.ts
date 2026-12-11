@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAdmin } from "@/lib/auth";
 import { escapeHtml, sendEmailNotification } from "@/lib/email";
+import { isBlobConfigured, uploadPrivateFile } from "@/lib/storage";
 
 const patchSchema = z.object({
   status: z
@@ -173,21 +172,27 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (!isBlobConfigured()) {
+      return NextResponse.json(
+        { error: "File storage is not configured. Please contact the VisionX team." },
+        { status: 503 }
+      );
+    }
 
-    const dir = path.join(process.cwd(), "storage", "uploads", project.id);
-    await mkdir(dir, { recursive: true });
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const dest = path.join(dir, `${Date.now()}-${safeName}`);
-    await writeFile(dest, Buffer.from(await file.arrayBuffer()));
+    const stored = await uploadPrivateFile({
+      pathname: `projects/${project.id}/${safeName}`,
+      file,
+    });
 
     const doc = await prisma.projectDocument.create({
       data: {
         projectRequestId: project.id,
         userId: user.id,
         fileName: file.name,
-        storedPath: dest,
+        storedPath: stored.url,
         mimeType: file.type || "application/octet-stream",
-        sizeBytes: file.size,
+        sizeBytes: stored.sizeBytes,
         uploadedByRole: user.role,
       },
     });
