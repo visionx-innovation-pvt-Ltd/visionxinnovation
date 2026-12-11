@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { escapeHtml, notifyCustomerAndCompany } from "@/lib/email";
@@ -10,6 +8,7 @@ import {
   getClientIp,
 } from "@/lib/rate-limit";
 import { ensureSeeded } from "@/lib/seed";
+import { isBlobConfigured, uploadPrivateFile } from "@/lib/storage";
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -56,6 +55,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (!isBlobConfigured()) {
+      return NextResponse.json(
+        { error: "Voice storage is not configured. Please contact the VisionX team." },
+        { status: 503 }
+      );
+    }
     if (senderName.length < 2 || !senderEmail.includes("@")) {
       return NextResponse.json(
         { error: "Valid sender name and email are required" },
@@ -64,15 +69,15 @@ export async function POST(request: Request) {
     }
 
     const referenceId = generateReferenceId("VOX");
-    const dir = path.join(process.cwd(), "storage", "voicemails");
-    await mkdir(dir, { recursive: true });
     const ext = audio.type.includes("mp4")
       ? "m4a"
       : audio.type.includes("wav")
       ? "wav"
       : "webm";
-    const dest = path.join(dir, `${referenceId}.${ext}`);
-    await writeFile(dest, Buffer.from(await audio.arrayBuffer()));
+    const stored = await uploadPrivateFile({
+      pathname: `voice-messages/${referenceId}.${ext}`,
+      file: audio,
+    });
 
     const created = await prisma.voiceMessage.create({
       data: {
@@ -82,7 +87,7 @@ export async function POST(request: Request) {
         senderPhone: senderPhone || null,
         subject,
         transcript: transcript || null,
-        audioPath: dest,
+        audioPath: stored.url,
         mimeType: audio.type || "audio/webm",
         durationSeconds,
         projectRequestId,
