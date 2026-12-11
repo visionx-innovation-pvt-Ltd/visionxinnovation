@@ -1,0 +1,23 @@
+FROM node:22-bookworm-slim
+
+WORKDIR /app
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+RUN npx prisma generate \
+  && npm run build
+
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=10000
+
+EXPOSE 10000
+
+CMD ["sh", "-c", "mkdir -p /app/storage && npx prisma db push && npm run start"]
