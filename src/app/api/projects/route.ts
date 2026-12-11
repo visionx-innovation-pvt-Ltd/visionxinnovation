@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { escapeHtml, notifyCustomerAndCompany } from "@/lib/email";
@@ -12,6 +10,7 @@ import {
   isHoneypotTriggered,
 } from "@/lib/rate-limit";
 import { ensureSeeded } from "@/lib/seed";
+import { isBlobConfigured, uploadPrivateFile } from "@/lib/storage";
 
 const projectSchema = z.object({
   serviceCategory: z.string().trim().min(2).max(120),
@@ -156,23 +155,28 @@ export async function POST(request: Request) {
 
     const savedAttachments: Array<{ fileName: string; sizeBytes: number }> = [];
     if (uploadedFiles.length > 0) {
-      const dir = path.join(process.cwd(), "storage", "uploads", created.id);
-      await mkdir(dir, { recursive: true });
+      if (!isBlobConfigured()) {
+        return NextResponse.json(
+          { error: "File storage is not configured. Please contact the VisionX team." },
+          { status: 503 }
+        );
+      }
       for (const file of uploadedFiles.slice(0, 5)) {
         if (file.size > 10 * 1024 * 1024) continue; // 10MB cap per file
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const dest = path.join(dir, `${Date.now()}-${safeName}`);
-        const buffer = Buffer.from(await file.arrayBuffer());
-        await writeFile(dest, buffer);
+        const stored = await uploadPrivateFile({
+          pathname: `projects/${created.id}/${safeName}`,
+          file,
+        });
 
         await prisma.projectDocument.create({
           data: {
             projectRequestId: created.id,
             userId: matchedUser?.id ?? null,
             fileName: file.name,
-            storedPath: dest,
+            storedPath: stored.url,
             mimeType: file.type || "application/octet-stream",
-            sizeBytes: file.size,
+            sizeBytes: stored.sizeBytes,
             uploadedByRole: "CUSTOMER",
           },
         });
