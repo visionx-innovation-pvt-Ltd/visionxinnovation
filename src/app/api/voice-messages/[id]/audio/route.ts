@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { readFile } from "fs/promises";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { readPrivateFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -17,8 +17,11 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   try {
-    const buf = await readFile(vm.audioPath);
-    return new NextResponse(buf, {
+    const blob = await readPrivateFile(vm.audioPath);
+    if (!blob || blob.statusCode !== 200) {
+      return NextResponse.json({ error: "Audio file missing" }, { status: 404 });
+    }
+    return new NextResponse(blob.stream, {
       headers: {
         "Content-Type": vm.mimeType,
         "Content-Disposition": `inline; filename="${vm.referenceId}.webm"`,
