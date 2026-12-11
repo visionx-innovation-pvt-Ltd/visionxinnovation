@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { readFile } from "fs/promises";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { readPrivateFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -28,8 +28,11 @@ export async function GET(
   }
 
   try {
-    const fileBuf = await readFile(doc.storedPath);
-    return new NextResponse(fileBuf, {
+    const blob = await readPrivateFile(doc.storedPath);
+    if (!blob || blob.statusCode !== 200) {
+      return NextResponse.json({ error: "File unavailable" }, { status: 404 });
+    }
+    return new NextResponse(blob.stream, {
       headers: {
         "Content-Type": doc.mimeType,
         "Content-Disposition": `attachment; filename="${encodeURIComponent(
