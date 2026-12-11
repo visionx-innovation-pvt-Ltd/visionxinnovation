@@ -22,14 +22,30 @@ Full-stack Next.js 16 (App Router, TypeScript, Tailwind CSS) enterprise platform
 2. Configure `.env` (copy from `.env.example` if needed) and initialize the database:
    ```bash
    npx prisma generate
-   npx prisma db push
+   npx prisma migrate deploy
    ```
 3. Run development server:
    ```bash
    npm run dev
    ```
 
-## Production Deployment (Render)
+## Production Deployment (Vercel)
+
+The repository is configured for Vercel with Prisma Postgres. The build runs
+`prisma migrate deploy` before `next build`, and Vercel supplies `PRISMA_DATABASE_URL`
+through the connected Prisma Postgres integration.
+
+Configure `JWT_SECRET`, `ADMIN_BOOTSTRAP_EMAIL`, and
+`ADMIN_BOOTSTRAP_PASSWORD` in Vercel before the first deployment. Optional
+AI, SMTP, Google Meet, Zoom, and WhatsApp settings can be added after the
+initial deployment.
+
+Customer uploads require durable object storage. Vercel's serverless filesystem
+is ephemeral, so upload persistence must be moved to Vercel Blob or another
+object-storage provider before relying on document and voice-message uploads
+in production.
+
+## Alternative Deployment (Render)
 
 The project includes a Docker image definition and a Render Blueprint. It runs as a Next.js server, keeps the SQLite database and customer uploads on a persistent disk, and creates/updates the database schema on startup.
 
@@ -56,8 +72,8 @@ All external services are configured via `.env` (never hardcoded in frontend cod
    - Set `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` for automatic Zoom Server-to-Server OAuth meeting provisioning.
    - When unconfigured, video bookings are saved with status `LINK_PENDING` so the team can attach a verified link from `/admin`.
 5. **Database**:
-   - The included Render Blueprint uses SQLite at `file:/app/storage/visionx.db` on its persistent disk; keep `provider = "sqlite"` in `prisma/schema.prisma` when using that deployment.
-   - To migrate to PostgreSQL, change the Prisma provider, set a PostgreSQL `DATABASE_URL`, regenerate the Prisma client, and apply a reviewed database migration before deploying. The Render SQLite disk configuration is not a PostgreSQL migration or backup strategy.
+   - Vercel uses Prisma Postgres and applies the committed migrations during the build.
+   - The included Render Blueprint uses SQLite at `file:/app/storage/visionx.db` on its persistent disk. Use a separate deployment configuration for that database provider.
 6. **Authentication & Admin Bootstrap**:
    - Set `JWT_SECRET` to a randomly generated secret with at least 32 characters. Session creation and verification fail if it is missing or too short.
    - Set both `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` before the first database seed to create the initial administrator. The application does not create a default admin account.
